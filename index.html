@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Julestudien – et Ledidi-julespill</title>
 <meta name="claude:search" content="Et lite julespill der du bygger en klinisk studie på tid: dra skjemaene inn på riktig besøk på et svevende 3D-studiedekk over et mørkt kart med gylne linjer, der skjemaene stables som klosser. Deretter kjører studien, og SAE-er og monitorfunn dukker opp som pinner på sikkerhets- og monitoreringssporet og må håndteres før fristen. Feilplassering gir straffesekunder, og beste tid lagres på en toppliste. Kloden i verdensrommet med nordlys, stjerneskudd, nissen med slede og en snømann på dekket, i stil med et puslespill på tid.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -189,7 +190,7 @@ body.mobil #santa{font-size:24px}
    <li>Gavefornøydhet og studieavslutning tas på julaften.</li>
   </ol>
  </section>
- <div class="card board"><h2>Toppliste</h2><div id="board"></div><p class="note">Total tid for bygging og gjennomføring. Lagres bare i denne nettleseren.</p></div>
+ <div class="card board"><h2>Toppliste</h2><div id="board"></div><p class="note" id="bnote">Total tid for bygging og gjennomføring. Lagres bare i denne nettleseren.</p></div>
  
 </aside>
 
@@ -620,10 +621,21 @@ function reset(){cancelAnimationFrame(raf);phase='build';buildMs=0;clearEvs();cu
 const KEY='ledidi-julespill-2026-v2';
 function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function board(me){const l=load();$('board').innerHTML=l.length?'<ol>'+l.slice(0,10).map(r=>`<li class="${r.t==me?'me':''}">${esc(r.n)}<span>${fmt(r.ms)}</span></li>`).join('')+'</ol>':'<p class="e">Ingen tider ennå. Bli den første!</p>'}
+/* felles toppliste i Supabase: fyll inn prosjektets URL og publishable/anon-nøkkel. Tomt = bare lokal toppliste i nettleseren. */
+const SB={url:'https://vbsjejqztszhcxxwpryv.supabase.co',key:'sb_publishable_cqWIcai2VZQaDTVvUPQyqQ_FwtNW0-Z'};
+const sbOn=()=>!!(SB.url&&SB.key);
+const sbH=()=>Object.assign({apikey:SB.key,'Content-Type':'application/json'},SB.key.startsWith('eyJ')?{Authorization:'Bearer '+SB.key}:{});
+async function sbTop(){const r=await fetch(SB.url.replace(/\/$/,'')+'/rest/v1/toppliste?select=id,navn,ms&order=ms.asc&limit=10',{headers:sbH()});if(!r.ok)throw new Error(r.status);return (await r.json()).map(x=>({n:x.navn,ms:x.ms,id:x.id}))}
+async function sbAdd(n,ms){const r=await fetch(SB.url.replace(/\/$/,'')+'/rest/v1/toppliste?select=id',{method:'POST',headers:Object.assign(sbH(),{Prefer:'return=representation'}),body:JSON.stringify({navn:n,ms:Math.round(ms)})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j[0]&&j[0].id}
+function paint(l,isMe){$('board').innerHTML=l.length?'<ol>'+l.slice(0,10).map(r=>`<li class="${isMe(r)?'me':''}">${esc(r.n)}<span>${fmt(r.ms)}</span></li>`).join('')+'</ol>':'<p class="e">Ingen tider ennå. Bli den første!</p>'}
+let myId=null;
+function board(me){paint(load(),r=>r.t==me);
+ if(!sbOn())return;$('bnote').textContent='Total tid for bygging og gjennomføring. Felles for alle som spiller.';
+ sbTop().then(l=>paint(l,r=>myId!=null&&r.id==myId)).catch(()=>{$('bnote').textContent='Fant ikke den felles topplisten, viser tider fra denne nettleseren.'})}
 $('nf').addEventListener('submit',e=>{e.preventDefault();const n=$('nm').value.trim()||'Anonym nisse';lastName=n;const t=Date.now();
  const l=load();l.push({n,ms:+$('over').dataset.ms,t});l.sort((a,b)=>a.ms-b.ms);try{localStorage.setItem(KEY,JSON.stringify(l.slice(0,50)))}catch(e){}
- $('over').classList.remove('on');board(t)});
+ $('over').classList.remove('on');
+ if(sbOn())sbAdd(n,+$('over').dataset.ms).then(id=>{myId=id;board(t)}).catch(()=>board(t));else board(t)});
 $('again').onclick=()=>{$('over').classList.remove('on');reset()};
 $('go').onclick=()=>$('intro').classList.remove('on');
 $('restart').onclick=reset;
