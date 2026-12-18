@@ -626,7 +626,7 @@ function render(){
 function fmt(ms){const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')}
 function now(){return run?performance.now()-t0+pen*1000:0}
 function tick(){$('clock').textContent=fmt(now());if(run)raf=requestAnimationFrame(tick)}
-function startClock(){if(!run&&!done){run=true;t0=performance.now();tick()}}
+function startClock(){if(!run&&!done){run=true;t0=performance.now();tick();logEv('start')}}
 let toastT=0;function say(t){$('vic').textContent=t;if(innerWidth<=900&&!$('rcol').classList.contains('open')){const e=$('toast');e.textContent='Vic: '+t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),3800)}}
 function place(vi,b){placed[vi].push(b.k);stackForm(vi,b.k);tray=tray.filter(x=>x!==b);sel=null;render();check()}
 function drop(id,vi){const b=tray.find(x=>x.id==id);if(!b||done)return;startClock();
@@ -634,7 +634,7 @@ function drop(id,vi){const b=tray.find(x=>x.id==id);if(!b||done)return;startCloc
  else{pen+=5;$('pen').textContent='+'+pen+TR.pen;say(TR.notThere+WHY[b.k]);vis[vi].shake=.35;const e=labs[vi];e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake')}}
 function showPen(){const p=pen+pen2;$('pen').textContent=p?'+'+p+TR.pen:''}
 function check(){if(tray.length)return;done=true;run=false;cancelAnimationFrame(raf);buildMs=performance.now()-t0+pen*1000;$('clock').textContent=fmt(buildMs);
- phase='brief';$('btime').textContent=fmt(buildMs);say(TR.built);setTimeout(()=>{$('brief').classList.add('on');$('go2').focus()},1200)}
+ phase='brief';logEv('fase1',buildMs);$('btime').textContent=fmt(buildMs);say(TR.built);setTimeout(()=>{$('brief').classList.add('on');$('go2').focus()},1200)}
 function schedule(){const pick=(t,n)=>{const l=EV[t].list.slice().sort(()=>Math.random()-.5);return l.slice(0,n).map(x=>({t,x}))};
  const all=[...pick('sae',2),...pick('ae',2),...pick('mon',4)].sort(()=>Math.random()-.5);
  return all.map((a,i)=>{const T=EV[a.t],wr=T.wrong.filter(w=>w!=a.x[1]).sort(()=>Math.random()-.5).slice(0,2);
@@ -646,7 +646,7 @@ function startRun(){phase='run';runT=0;resp=0;pen2=0;clearEvs();evs=schedule();c
  $('tray').hidden=true;$('legend').hidden=true;$('inbox').hidden=false;$('trayh').textContent=TR.evH;renderInbox();
  say(TR.running)}
 function finish(){phase='end';cursor.visible=false;curLab.hidden=true;const ok=evs.filter(e=>e.state=='ok').length,late=evs.length-ok,first=evs.filter(e=>e.state=='ok'&&!e.tries).length;
- const total=buildMs+(resp+pen2)*1000;$('clock').textContent=fmt(total);$('final').textContent=fmt(total);$('over').dataset.ms=total;
+ const total=buildMs+(resp+pen2)*1000;logEv('fase2',total);$('clock').textContent=fmt(total);$('final').textContent=fmt(total);$('over').dataset.ms=total;
  $('fstat').innerHTML=`<span>${TR.s1}</span><b>${fmt(buildMs)}</b><span>${TR.s2}</span><b>${fmt(resp*1000)}</b><span>${TR.s3}</span><b>${pen2} s</b><span>${TR.s4}</span><b>${first} ${TR.of} ${evs.length}</b><span>${TR.s5}</span><b>${late}</b>`;
  $('trayh').textContent=TR.overH;renderInbox();$('inbox').innerHTML='<p class="idle">'+TR.lockedIdle+'</p>';
  $('nm').value=lastName;say(TR.lockedSay);setTimeout(()=>{$('over').classList.add('on');$('nm').focus()},1200)}
@@ -669,6 +669,9 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const SB={url:'https://vbsjejqztszhcxxwpryv.supabase.co',key:'sb_publishable_cqWIcai2VZQaDTVvUPQyqQ_FwtNW0-Z'};
 const sbOn=()=>!!(SB.url&&SB.key);
 const sbH=()=>Object.assign({apikey:SB.key,'Content-Type':'application/json'},SB.key.startsWith('eyJ')?{Authorization:'Bearer '+SB.key}:{});
+const OKT=Math.random().toString(36).slice(2,12),ENHET=matchMedia('(pointer:coarse)').matches?'mobil':'pc';
+function logEv(h,ms){if(!sbOn()||location.protocol=='file:')return;try{fetch(SB.url.replace(/\/$/,'')+'/rest/v1/besok',{method:'POST',keepalive:true,headers:Object.assign(sbH(),{Prefer:'return=minimal'}),body:JSON.stringify({hendelse:h,sprak:LANG,enhet:ENHET,okt:OKT,ms:ms==null?null:Math.round(ms)})}).catch(()=>{})}catch(_){}}
+logEv('aapnet');
 async function sbTop(){const r=await fetch(SB.url.replace(/\/$/,'')+'/rest/v1/toppliste?select=id,navn,ms&order=ms.asc&limit=10',{headers:sbH()});if(!r.ok)throw new Error(r.status);return (await r.json()).map(x=>({n:x.navn,ms:x.ms,id:x.id}))}
 async function sbAdd(n,ms){const r=await fetch(SB.url.replace(/\/$/,'')+'/rest/v1/toppliste?select=id',{method:'POST',headers:Object.assign(sbH(),{Prefer:'return=representation'}),body:JSON.stringify({navn:n,ms:Math.round(ms)})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j[0]&&j[0].id}
 function paint(l,isMe){$('board').innerHTML=l.length?'<ol>'+l.slice(0,10).map(r=>`<li class="${isMe(r)?'me':''}">${esc(r.n)}<span>${fmt(r.ms)}</span></li>`).join('')+'</ol>':'<p class="e">'+TR.empty+'</p>'}
@@ -676,7 +679,7 @@ let myId=null;
 function board(me){paint(load(),r=>r.t==me);
  if(!sbOn())return;$('bnote').textContent=TR.bnS;
  sbTop().then(l=>paint(l,r=>myId!=null&&r.id==myId)).catch(()=>{$('bnote').textContent=TR.bnF})}
-$('nf').addEventListener('submit',e=>{e.preventDefault();const n=$('nm').value.trim()||TR.anon;lastName=n;const t=Date.now();
+$('nf').addEventListener('submit',e=>{e.preventDefault();const n=$('nm').value.trim()||TR.anon;lastName=n;const t=Date.now();logEv('lagret',+$('over').dataset.ms);
  const l=load();l.push({n,ms:+$('over').dataset.ms,t});l.sort((a,b)=>a.ms-b.ms);try{localStorage.setItem(KEY,JSON.stringify(l.slice(0,50)))}catch(e){}
  $('over').classList.remove('on');
  if(sbOn())sbAdd(n,+$('over').dataset.ms).then(id=>{myId=id;board(t)}).catch(()=>board(t));else board(t)});
