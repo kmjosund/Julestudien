@@ -701,19 +701,22 @@ function target(x,y){const r=stage.getBoundingClientRect();if(x<r.left||x>r.righ
 function setHot(i){hot=i;labs.forEach((e,j)=>e.classList.toggle('hot',j==i))}
 
 let drag=null;
-$('tray').addEventListener('pointerdown',e=>{const el=e.target.closest('.blk');if(!el||done)return;e.preventDefault();
- drag={id:+el.dataset.id,el,x:e.clientX,y:e.clientY,g:null,moved:false};el.setPointerCapture(e.pointerId)});
-$('tray').addEventListener('pointermove',e=>{if(!drag)return;
+$('tray').addEventListener('pointerdown',e=>{const el=e.target.closest('.blk');if(!el||done)return;e.preventDefault();if(drag)endDrag(null,true);
+ drag={id:+el.dataset.id,el,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,pid:e.pointerId,g:null,moved:false};try{el.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pid)return;
+ if(e.pointerType=='mouse'&&e.buttons===0){endDrag(e);return}
+ drag.lx=e.clientX;drag.ly=e.clientY;
  if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
  if(!drag.moved){drag.moved=true;const r=drag.el.getBoundingClientRect();drag.ox=drag.x-r.left;drag.oy=drag.y-r.top;
   drag.g=drag.el.cloneNode(true);drag.g.classList.add('ghost');drag.g.style.width=r.width+'px';document.body.appendChild(drag.g);drag.el.style.opacity=.3}
  drag.g.style.left=e.clientX-drag.ox+'px';drag.g.style.top=e.clientY-drag.oy+'px';setHot(target(e.clientX,e.clientY))});
-function endDrag(e,cancel){if(!drag)return;const d=drag;drag=null;setHot(-1);if(d.g){d.g.remove();d.el.style.opacity=''}
+function endDrag(e,cancel){if(!drag)return;const d=drag;drag=null;setHot(-1);if(d.g){d.g.remove();d.el.style.opacity=''}document.querySelectorAll('body>.ghost').forEach(x=>x.remove());
  if(cancel)return;
- if(d.moved){const t=target(e.clientX,e.clientY);if(t>=0)drop(d.id,t)}
+ if(d.moved){const t=e&&e.clientX!=null?target(e.clientX,e.clientY):target(d.lx,d.ly);if(t>=0)drop(d.id,t)}
  else{sel=sel===d.id?null:d.id;render();if(sel!=null)say(TR.selTap)}}
-$('tray').addEventListener('pointerup',e=>endDrag(e));
-$('tray').addEventListener('pointercancel',e=>endDrag(e,true));
+document.addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.pid)endDrag(e)},true);
+document.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pid)endDrag(e,true)},true);
+addEventListener('blur',()=>endDrag(null,true));
 stage.addEventListener('click',e=>{if(sel==null||dragMoved>6)return;const l=e.target.closest('.lab');const t=l?+l.dataset.v:target(e.clientX,e.clientY);if(t>=0)drop(sel,t)});
 stage.addEventListener('pointermove',e=>{if(!drag&&sel!=null)setHot(target(e.clientX,e.clientY))});
 stage.addEventListener('pointerleave',()=>{if(!drag)setHot(-1)});
